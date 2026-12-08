@@ -88,4 +88,4 @@ You will see this menu:
 
 ## Author
 
-Your Name · [GitHub](https://github.com/Vivek-025)
+Vivek Sharma · [GitHub](https://github.com/Vivek-025)
