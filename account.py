@@ -16,6 +16,11 @@ class Account(ABC):
     __counter = 1001        # Class variable: har naye account ko agla number dene ke liye
     __MAX_AMOUNT = 10000000 # Ek transaction / opening balance ki max limit (1 crore)
 
+    # NAYA: Counter ko agla number set karta hai (load ke baad duplicate number rokne ke liye)
+    @staticmethod
+    def set_counter(next_number):
+        Account.__counter = next_number     # hamesha Account ka asli counter badalta hai
+
     # Pin sahi format mein hai ya nahi: string ho, sirf (ASCII) digits ho, aur 4 character ka ho
     @staticmethod
     def is_valid_pin(pin):
@@ -133,6 +138,33 @@ class Account(ABC):
     def __str__(self):
         return f'Account No : {self.__account_number} | Holder : {self.__holder_name} | Type : {type(self).__name__}'
 
+    # NAYA: Account ko dictionary banata hai (file mein save ke liye)
+    def to_dict(self):
+        transactions_list = []
+        for t in self.__transactions:
+            transactions_list.append(t.to_dict())       # har Transaction ki dictionary
+        return {
+            'account_type': type(self).__name__,        # Savings ya Current, load mein kaam aayega
+            'account_number': self.__account_number,
+            'holder_name': self.__holder_name,
+            'pin': self.__pin,
+            'balance': self.__balance,
+            'transactions': transactions_list
+        }
+
+    # NAYA: Dictionary se purana account wapas banata hai (__init__ chalaye bina)
+    @classmethod
+    def from_dict(cls, data):
+        acc = cls.__new__(cls)                          # khaali object, __init__ nahi chalta
+        acc.__account_number = data['account_number']   # purana number hi rakho
+        acc.__holder_name = data['holder_name']
+        acc.__pin = data['pin']
+        acc.__balance = data['balance']
+        acc.__transactions = []                         # khaali list, ab bharenge
+        for item in data['transactions']:
+            acc.__transactions.append(Transaction.from_dict(item))  # dict se Transaction object
+        return acc
+
 
 
 # =====================================================================
@@ -164,6 +196,20 @@ class SavingsAccount(Account):
         self.__last_interest_year = this_year       # deposit safal hone ke BAAD hi saal save karo
         return f'Interest {interest:.2f} added. New balance is {self.check_balance(pin):.2f}'
 
+    # NAYA: Parent ki dictionary mein last_interest_year bhi jodta hai (save ke liye)
+    def to_dict(self):
+        data = super().to_dict()                                # Account wali dictionary pehle le li
+        data['last_interest_year'] = self.__last_interest_year  # nayi key jodi
+        return data
+
+    # NAYA: File ki dictionary se Savings account wapas banata hai
+    @classmethod
+    def from_dict(cls, data):
+        acc = super().from_dict(data)                           # Account wala hissa parent bhar deta hai
+        acc.__interest_rate = 0.04                              # fixed rule, file se nahi, seedha set
+        acc.__last_interest_year = data['last_interest_year']   # ye file se bharo
+        return acc
+
 
 # =====================================================================
 #                          CURRENT ACCOUNT
@@ -178,3 +224,10 @@ class CurrentAccount(Account):
     # Current ka rule: balance -5000 se neeche nahi jaana chahiye
     def get_min_balance(self):
         return -self.__overdraft_limit
+
+    # NAYA: File ki dictionary se Current account wapas banata hai
+    @classmethod
+    def from_dict(cls, data):
+        acc = super().from_dict(data)       # Account wala hissa parent bhar deta hai
+        acc.__overdraft_limit = 5000        # fixed rule, file se nahi, seedha set
+        return acc

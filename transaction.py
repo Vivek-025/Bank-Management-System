@@ -32,3 +32,19 @@ class Transaction:
     # print(transaction) karne par ye text dikhega (2 decimal places ke saath)
     def __str__(self):
         return f'{self.__datetime} | {self.__transaction_type} | ₹{self.__amount:.2f} | Balance : ₹{self.__balance_after:.2f}'
+
+    # NAYA: Transaction ko dictionary banata hai (file mein save ke liye)
+    def to_dict(self):
+        return {
+            'transaction_type': self.__transaction_type,    # keys underscore wali (from_dict se match)
+            'amount': self.__amount,
+            'balance_after': self.__balance_after,
+            'datetime': self.__datetime
+        }
+
+    # NAYA: Dictionary se Transaction wapas banata hai (file se load ke liye)
+    @classmethod
+    def from_dict(cls, data):
+        t = cls(data['transaction_type'], data['amount'], data['balance_after'])
+        t.__datetime = data['datetime']                     # purana time wapas (naya time nahi)
+        return t
