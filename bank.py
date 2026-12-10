@@ -150,12 +150,24 @@ class Bank:
         else:
             print('Interest is only for savings Account !')
 
+      # Option 9: Account Unlock krna
     def unlock_account(self):
         result = self.__ask_account()
         admin_password = input('Enter Admin Password : ')
         if not Account.is_admin_password(admin_password):
             raise WrongAdminPasswordError('Admin password is wrong')
         print(result.unlock())
+
+       # Option 10: Saare Accounts Dikhana
+    def show_all_accounts(self):
+        if len(self.__accounts) == 0:
+            print('No accounts available')
+            return 
+        print(f'{"Account No":^20}{"Holder":^15}{"Type":^15}')
+        for acc in self.__accounts:
+            print(acc)
+        print('Total Accounts : ',len(self.__accounts))
+        
         
     # Main menu: loop baar-baar menu dikhata hai jab tak user 0 (Exit) na dabaye
     # Option ka method khatam hote hi loop wapas upar aata hai (recursion nahi, isliye stack nahi badhta)
@@ -172,6 +184,7 @@ class Bank:
             7. Send Money
             8. Add Interest (Savings Only)
             9. Unlock Account
+            10. Show All Accounts
             0. Exit
             Enter choice : ''').strip()
 
@@ -197,6 +210,8 @@ class Bank:
                     self.add_interest()
                 elif choice == '9':
                     self.unlock_account()
+                elif choice == '10':
+                    self.show_all_accounts()
                 else:
                     print('Invalid choice')
             except BankException as e:      # classes ke raise kiye hue saare bank errors
