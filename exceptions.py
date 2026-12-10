@@ -1,3 +1,9 @@
+# =====================================================================
+#                          CUSTOM ERRORS
+# =====================================================================
+# Bank ke saare errors BankException ke bachche hain.
+# Isse menu mein ek hi `except BankException` se saare bank errors pakad sakte hain.
+
 class BankException(Exception):
     pass
 
@@ -38,5 +44,11 @@ class InvalidTransferError(BankException):      # Transfer galat ho (jaise same 
     pass
 
 
-class InterestAlreadyAddedError(BankException):     # Is saal ka byaaj pehle hi jud chuka hai
+class InterestAlreadyAddedError(BankException):  # Is saal ka byaaj pehle hi jud chuka hai
+    pass
+
+class AccountLockedError(BankException):         # Account 3 galat pin ke baad lock ho gaya
+    pass
+
+class WrongAdminPasswordError(BankException):    # Admin password galat hai
     pass

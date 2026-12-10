@@ -1,6 +1,7 @@
-import json     # NAYA: JSON file save/load ke liye
-from exceptions import (InvalidAccountError, AccountNotFoundError, InvalidTransferError, BankException)
-from account import Account, SavingsAccount, CurrentAccount     # NAYA: Account bhi chahiye (set_counter ke liye)
+import json
+from exceptions import (InvalidAccountError, AccountNotFoundError, InvalidTransferError,
+                        BankException, WrongAdminPasswordError)
+from account import Account, SavingsAccount, CurrentAccount
 
 
 # =====================================================================
@@ -50,33 +51,35 @@ class Bank:
             raise AccountNotFoundError('Receiver account not found')
         if from_account_no == to_account_no:
             raise InvalidTransferError('Sender and receiver account cannot be same')
-        sender.withdraw(amount, pin, 'Transfer Out')
-        receiver.deposit(amount, 'Transfer In')
+        sender.transfer_out(amount, pin)        # CHANGE: withdraw ki jagah transfer_out ('Transfer Out' label fixed)
+        receiver.transfer_in(amount)            # CHANGE: deposit ki jagah transfer_in (receiver ka pin nahi maangta)
         return f'{round(amount, 2):.2f} transferred from account {from_account_no} to account {to_account_no}'
 
-    # NAYA: Saare accounts ko JSON file mein save karta hai
-    def save_to_file(self, filename='bank_data.json'):
-        data = []                                           # dictionaries ki list
-        for acc in self.__accounts:
-            data.append(acc.to_dict())                      # har account ki dictionary
-        with open(filename, 'w', encoding='utf-8') as f:    # 'w' = likhne ke liye
-            json.dump(data, f, indent=4)                    # indent=4 se file saaf dikhti hai
 
-    # NAYA: JSON file se saare accounts wapas load karta hai
+    def save_to_file(self, filename='bank_data.json'):
+        data=[]
+        for acc in self.__accounts:
+            data.append(acc.to_dict())
+        with open(filename,'w',encoding='utf-8') as f:
+            json.dump(data,f,indent=4)
+
+        # JSON file se saare accounts wapas load karta hai
     def load_from_file(self, filename='bank_data.json'):
-        with open(filename, 'r', encoding='utf-8') as f:    # 'r' = padhne ke liye
-            data = json.load(f)                             # list of dictionaries
-        self.__accounts = []                                # purani list saaf, fir se bharenge
+        with open(filename, 'r', encoding='utf-8') as f:   # 'r' = padhne ke liye
+            data = json.load(f)                            # list of dictionaries
+        self.__accounts = []                               # purani list saaf, fir se bharenge
         for item in data:
             if item['account_type'] == 'SavingsAccount':
-                acc = SavingsAccount.from_dict(item)        # Savings ka object
+                acc = SavingsAccount.from_dict(item)       # Savings ka object
             else:
-                acc = CurrentAccount.from_dict(item)        # Current ka object
+                acc = CurrentAccount.from_dict(item)       # Current ka object
             self.__accounts.append(acc)
         # Sabse bada account number + 1, taaki naya account duplicate na ho
-        if len(self.__accounts) > 0:                        # file khaali ho to counter mat chhedo
+        if len(self.__accounts) > 0:
             biggest = max(acc.get_account_number() for acc in self.__accounts)
             Account.set_counter(biggest + 1)
+            
+            
 
     # ---------------------- MENU WALE METHODS (input/print yahin hain) ----------------------
 
@@ -101,7 +104,8 @@ class Bank:
     def deposit(self):
         result = self.__ask_account()
         amount = float(input('Enter amount to deposit : '))
-        print(result.deposit(amount))
+        pin = input('Enter Pin : ')
+        print(result.deposit(amount,pin))
 
     # Option 3: paise nikalna
     def withdraw(self):
@@ -146,6 +150,13 @@ class Bank:
         else:
             print('Interest is only for savings Account !')
 
+    def unlock_account(self):
+        result = self.__ask_account()
+        admin_password = input('Enter Admin Password : ')
+        if not Account.is_admin_password(admin_password):
+            raise WrongAdminPasswordError('Admin password is wrong')
+        print(result.unlock())
+        
     # Main menu: loop baar-baar menu dikhata hai jab tak user 0 (Exit) na dabaye
     # Option ka method khatam hote hi loop wapas upar aata hai (recursion nahi, isliye stack nahi badhta)
     def menu(self):
@@ -160,6 +171,7 @@ class Bank:
             6. Change Pin
             7. Send Money
             8. Add Interest (Savings Only)
+            9. Unlock Account
             0. Exit
             Enter choice : ''').strip()
 
@@ -183,6 +195,8 @@ class Bank:
                     self.send_money()
                 elif choice == '8':
                     self.add_interest()
+                elif choice == '9':
+                    self.unlock_account()
                 else:
                     print('Invalid choice')
             except BankException as e:      # classes ke raise kiye hue saare bank errors

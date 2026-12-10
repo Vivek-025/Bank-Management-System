@@ -1,8 +1,8 @@
 from abc import ABC, abstractmethod
 import datetime
 import math
-from exceptions import (InvalidNameError, InvalidPinError, InvalidAmountError,
-                        WrongPinError, InsufficientBalanceError, InterestAlreadyAddedError)
+from exceptions import (InvalidNameError, InvalidPinError, InvalidAmountError, WrongPinError,
+                        InsufficientBalanceError, InterestAlreadyAddedError, AccountLockedError)
 from transaction import Transaction
 
 
@@ -12,15 +12,21 @@ from transaction import Transaction
 # Savings aur Current account ki common cheezein yahan hain.
 # Abstract hai, isliye Account() seedha nahi ban sakta, SavingsAccount ya CurrentAccount hi banenge.
 # Har child ko get_min_balance() dena padega (nahi diya to object hi nahi banega).
+
 class Account(ABC):
     __counter = 1001        # Class variable: har naye account ko agla number dene ke liye
     __MAX_AMOUNT = 10000000 # Ek transaction / opening balance ki max limit (1 crore)
+    __ADMIN_PASSWORD = 'Admin@123'
 
-    # NAYA: Counter ko agla number set karta hai (load ke baad duplicate number rokne ke liye)
+    @staticmethod
+    def is_admin_password(password):
+        return password == Account.__ADMIN_PASSWORD
+    
+    # Counter ko agla number set karta hai (load ke baad duplicate number rokne ke liye)
     @staticmethod
     def set_counter(next_number):
         Account.__counter = next_number     # hamesha Account ka asli counter badalta hai
-
+        
     # Pin sahi format mein hai ya nahi: string ho, sirf (ASCII) digits ho, aur 4 character ka ho
     @staticmethod
     def is_valid_pin(pin):
@@ -28,10 +34,12 @@ class Account(ABC):
 
     # Amount ki saari checks ek jagah: type, nan/inf, max 2 decimal, negative/zero, max limit
     # Sahi ho to amount wapas deta hai, galat ho to InvalidAmountError
+    # allow_zero ek flag hai jo batata hai ki zero value accept karni hai ya nahi
+    # allow_zero=False → Zero (0) को accept नहीं करना, allow_zero=True → Zero (0) को accept करना।
     # allow_zero=True sirf opening balance ke liye (Current account 0 se khul sakta hai)
     @staticmethod
-    def validate_amount(amount, allow_zero=False):
-        if type(amount) not in (int, float) or not math.isfinite(amount):
+    def validate_amount(amount, allow_zero=False):    
+        if type(amount) not in (int, float) or not math.isfinite(amount): 
             raise InvalidAmountError('Amount can only be a valid int or float')
         if round(amount, 2) != amount:
             raise InvalidAmountError('Amount can have maximum 2 decimal places')
@@ -60,6 +68,8 @@ class Account(ABC):
         self.__holder_name = name
         self.__pin = pin
         self.__balance = balance
+        self.__failed_attempts = 0
+        self.__locked = False
         self.__transactions = []
         # Opening balance ko bhi history mein record karte hain (0 se khule account ke liye bhi)
         self.__transactions.append(Transaction('Opening Balance', balance, balance))
@@ -67,7 +77,16 @@ class Account(ABC):
 
     # Diya hua pin sahi hai ya nahi (True / False)
     def verify_pin(self, pin):
-        return pin == self.__pin
+        if self.__locked:
+            raise AccountLockedError('Account is locked due to 3 unsuccessful pin attempts.')
+        if pin != self.__pin:
+            self.__failed_attempts += 1
+            if self.__failed_attempts == 3:
+                self.__locked = True
+                raise AccountLockedError('Account is locked due to 3 unsuccessful pin attempts.')
+            return False
+        self.__failed_attempts = 0      
+        return True                     
 
     # Account number private hai, isliye bahar se padhne ke liye getter
     def get_account_number(self):
@@ -94,12 +113,19 @@ class Account(ABC):
         self.__pin = new_pin
         return 'Pin changed successfully'
 
+    def unlock(self):
+        self.__locked = False
+        self.__failed_attempts = 0
+        return 'Account Unlocked'
+
     # Paise jodna. transaction_type se history mein 'Deposit' ya 'Interest' jaisa label jaata hai
-    def deposit(self, amount, transaction_type='Deposit'):
+    def deposit(self, amount, pin):
+        if not self.verify_pin(pin):
+            raise WrongPinError('Cannot deposit as pin is wrong')
         amount = Account.validate_amount(amount)    # type, nan/inf, 2 decimal, zero, max limit
         new_balance = round(self.__balance + amount, 2)
         # Pehle Transaction banao: wo fail hua to balance nahi badlega (paisa aur record sath rahein)
-        t = Transaction(transaction_type, amount, new_balance)
+        t = Transaction('Deposit', amount, new_balance)
         self.__balance = new_balance
         self.__transactions.append(t)
         return f'{amount:.2f} deposited. New Balance = {self.__balance:.2f}'
@@ -111,17 +137,48 @@ class Account(ABC):
 
     # Paise nikalna. Rule child se aata hai (self.get_min_balance()), isliye ye ek hi baar likha hai
     # Order: pehle pin, phir amount, phir minimum balance rule
-    def withdraw(self, amount, pin, transaction_type='Withdraw'):
+    def withdraw(self, amount, pin):
         if not self.verify_pin(pin):
             raise WrongPinError('Cannot withdraw as pin is wrong')
         amount = Account.validate_amount(amount)    # type, nan/inf, 2 decimal, zero, max limit
         new_balance = round(self.__balance - amount, 2)
         if new_balance < self.get_min_balance():
             raise InsufficientBalanceError('Cannot withdraw as account will be below minimum balance')
-        t = Transaction(transaction_type, amount, new_balance)
+        t = Transaction('Withdraw', amount, new_balance)
         self.__balance = new_balance
         self.__transactions.append(t)
         return f'{amount:.2f} withdrawn. Remaining balance = {self.__balance:.2f}'
+
+
+    def add_interest_transaction(self, amount): # Interest yha pe aayega saving account ke add_interest() se aur 'Interest' transaction record hogi.
+        amount = Account.validate_amount(amount)
+        new_balance = round(self.__balance + amount, 2)
+        t = Transaction('Interest', amount, new_balance)
+        self.__balance = new_balance
+        self.__transactions.append(t)
+
+     # NAYA: transfer_out withdraw jaisa hi hai (pin, amount, minimum balance ke wahi checks)
+     # Alag isliye banaya: transfer ho ya withdraw, dono mein 'Withdraw' likha aata, to fark pata nahi chalta
+    def transfer_out(self, amount, pin):
+        if not self.verify_pin(pin):
+            raise WrongPinError('Cannot transfer as pin is wrong')
+        amount = Account.validate_amount(amount)
+        new_balance = round(self.__balance - amount, 2)
+        if new_balance < self.get_min_balance():
+            raise InsufficientBalanceError('Cannot transfer as account will be below minimum balance')
+        t = Transaction('Transfer Out', amount, new_balance)
+        self.__balance = new_balance
+        self.__transactions.append(t)
+
+     # NAYA: transfer_in deposit jaisa hai, par pin NAHI maangta
+     # Kyun: jiske account mein paise aa rahe hain, uska pin nahi chahiye
+     # Alag isliye banaya: normal deposit ho ya transfer, dono mein 'Deposit' likha aata, to fark pata nahi chalta
+    def transfer_in(self, amount):
+        amount = Account.validate_amount(amount)
+        new_balance = round(self.__balance + amount, 2)
+        t = Transaction('Transfer In', amount, new_balance)
+        self.__balance = new_balance
+        self.__transactions.append(t)
 
     # Saari transactions ek text mein (har transaction ek line). Pin zaroori
     def show_history(self, pin):
@@ -138,21 +195,21 @@ class Account(ABC):
     def __str__(self):
         return f'Account No : {self.__account_number} | Holder : {self.__holder_name} | Type : {type(self).__name__}'
 
-    # NAYA: Account ko dictionary banata hai (file mein save ke liye)
     def to_dict(self):
-        transactions_list = []
+        transactions_list=[]
         for t in self.__transactions:
-            transactions_list.append(t.to_dict())       # har Transaction ki dictionary
+            transactions_list.append(t.to_dict())
         return {
-            'account_type': type(self).__name__,        # Savings ya Current, load mein kaam aayega
+            'account_type': type(self).__name__,
             'account_number': self.__account_number,
-            'holder_name': self.__holder_name,
+            'holder_name' : self.__holder_name,
             'pin': self.__pin,
-            'balance': self.__balance,
-            'transactions': transactions_list
+            'balance' : self.__balance,
+            'transactions' : transactions_list,
+            'failed_attempts' : self.__failed_attempts,
+            'locked' : self.__locked
         }
-
-    # NAYA: Dictionary se purana account wapas banata hai (__init__ chalaye bina)
+        
     @classmethod
     def from_dict(cls, data):
         acc = cls.__new__(cls)                          # khaali object, __init__ nahi chalta
@@ -160,23 +217,25 @@ class Account(ABC):
         acc.__holder_name = data['holder_name']
         acc.__pin = data['pin']
         acc.__balance = data['balance']
+        acc.__failed_attempts = data['failed_attempts']
+        acc.__locked = data['locked']
         acc.__transactions = []                         # khaali list, ab bharenge
         for item in data['transactions']:
             acc.__transactions.append(Transaction.from_dict(item))  # dict se Transaction object
         return acc
 
 
-
 # =====================================================================
 #                          SAVINGS ACCOUNT
 # =====================================================================
 # Minimum opening balance 1000, balance kabhi 1000 se neeche nahi, aur byaaj (4%) milta hai.
+
 class SavingsAccount(Account):
     def __init__(self, holder_name, pin, balance):
         self.__interest_rate = 0.04         # saal ka 4%
         self.__last_interest_year = None    # kis saal byaaj juda tha (None = abhi tak nahi)
         # Ye check parent ke constructor se PEHLE (taaki galat balance par account number skip na ho)
-        Account.validate_amount(balance, allow_zero=True)   # type, nan/inf, 2 decimal, max limit
+        Account.validate_amount(balance, allow_zero=False)   # type, nan/inf, 2 decimal, max limit
         if balance < 1000:
             raise InvalidAmountError('Minimum opening balance is 1000')
         super().__init__(holder_name, pin, balance)     # baaki validation aur setup parent karega
@@ -190,25 +249,26 @@ class SavingsAccount(Account):
         balance = self.check_balance(pin)       # galat pin par yahin WrongPinError aa jaata hai
         this_year = datetime.date.today().year
         if self.__last_interest_year == this_year:
-            raise InterestAlreadyAddedError('Interest for this year is already added')
+            raise InterestAlreadyAddedError('Interest for this year is already added')     
+            
         interest = round(balance * self.__interest_rate, 2)
-        self.deposit(interest, 'Interest')
+        self.add_interest_transaction(interest)
+        
         self.__last_interest_year = this_year       # deposit safal hone ke BAAD hi saal save karo
         return f'Interest {interest:.2f} added. New balance is {self.check_balance(pin):.2f}'
 
-    # NAYA: Parent ki dictionary mein last_interest_year bhi jodta hai (save ke liye)
-    def to_dict(self):
-        data = super().to_dict()                                # Account wali dictionary pehle le li
-        data['last_interest_year'] = self.__last_interest_year  # nayi key jodi
-        return data
 
-    # NAYA: File ki dictionary se Savings account wapas banata hai
+    def to_dict(self):
+        data = super().to_dict()
+        data['last_interest_year'] = self.__last_interest_year
+        return data
+    
     @classmethod
     def from_dict(cls, data):
-        acc = super().from_dict(data)                           # Account wala hissa parent bhar deta hai
-        acc.__interest_rate = 0.04                              # fixed rule, file se nahi, seedha set
+        acc = super().from_dict(data)                       # Account wala hissa parent bhar deta hai
+        acc.__interest_rate = 0.04                          # fixed rule, file se nahi, seedha set
         acc.__last_interest_year = data['last_interest_year']   # ye file se bharo
-        return acc
+        return acc                                          # poora bhara account wapas
 
 
 # =====================================================================
@@ -225,7 +285,7 @@ class CurrentAccount(Account):
     def get_min_balance(self):
         return -self.__overdraft_limit
 
-    # NAYA: File ki dictionary se Current account wapas banata hai
+        # File ki dictionary se Current account wapas banata hai
     @classmethod
     def from_dict(cls, data):
         acc = super().from_dict(data)       # Account wala hissa parent bhar deta hai

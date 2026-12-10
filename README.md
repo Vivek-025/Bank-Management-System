@@ -7,11 +7,14 @@ You can open Savings and Current accounts, deposit, withdraw, transfer money, vi
 ## Features
 
 - Open a **Savings** or **Current** account with a name, 4-digit PIN and opening balance
-- Deposit and withdraw money (PIN required for withdraw)
+- Deposit and withdraw money (PIN required for both)
 - Check balance and view full transaction history (PIN required)
 - Transfer money between accounts (shows as `Transfer Out` / `Transfer In` in the history)
 - Change PIN (new PIN must be different from the old one)
 - Add yearly interest to Savings accounts (once per year)
+- **Account lock:** 3 wrong PIN attempts lock the account, even the correct PIN is rejected after that
+- **Admin unlock:** a locked account can only be unlocked with the admin password (option 9)
+- **Data saving:** all accounts are saved to a JSON file when you exit and loaded again on the next start
 - Friendly error messages instead of crashes, for every wrong input
 
 ## Account types
@@ -38,6 +41,7 @@ You can open Savings and Current accounts, deposit, withdraw, transfer money, vi
 | **Polymorphism** | `withdraw()` calls `self.get_min_balance()`, and each account type answers differently |
 | **Encapsulation** | PIN, balance, holder name and transactions are private (`__name`), accessed only through methods |
 | **Composition** | `Bank` has accounts, and each `Account` has `Transaction` records |
+| **Class / static methods** | `from_dict()` (classmethod) rebuilds objects from saved data, `is_valid_pin()` and `set_counter()` are static methods |
 | **Custom exceptions** | All errors inherit from `BankException`, so the menu catches them in one place |
 
 The classes never use `input()` or `print()`. They only `return` values or `raise` errors, and only the menu in `bank.py` talks to the user. This keeps the logic reusable (for example, for a web UI later).
@@ -49,8 +53,9 @@ bank_management_system/
 ├── exceptions.py    # all custom exception classes
 ├── transaction.py   # Transaction class (one record in the history)
 ├── account.py       # Account (abstract), SavingsAccount, CurrentAccount
-├── bank.py          # Bank class (accounts list, transfer, terminal menu)
-├── main.py          # entry point
+├── bank.py          # Bank class (accounts list, transfer, save/load, terminal menu)
+├── main.py          # entry point (loads data at start, saves on exit)
+├── bank_data.json   # saved accounts (created automatically, not uploaded to GitHub)
 └── README.md
 ```
 
@@ -61,6 +66,8 @@ Requires Python 3.8 or newer. No external libraries are needed.
 ```bash
 python main.py
 ```
+
+Data is saved only when you exit with option `0`. On the very first run there is no saved file, so a new empty bank starts.
 
 You will see this menu:
 
@@ -74,8 +81,16 @@ You will see this menu:
 6. Change Pin
 7. Send Money
 8. Add Interest (Savings Only)
+9. Unlock Account
 0. Exit
 ```
+
+## Saving data and PIN lock
+
+- Each class has `to_dict()` / `from_dict()`, so objects can be written to JSON and rebuilt exactly (same account number, balance and history).
+- After loading, the account number counter continues from the biggest saved number, so numbers are never repeated.
+- Wrong PIN attempts and the locked state are saved too, so restarting the program does not reset the lock.
+- The admin password is stored in `account.py`. This is only for learning, a real bank would never keep it in code. PINs are also saved as plain text in the JSON file, so this project is not meant for real money.
 
 ## Sample transaction history
 
