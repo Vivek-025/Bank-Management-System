@@ -18,6 +18,35 @@ class Bank:
     # ---------------------- LOGIC WALE METHODS (input/print nahi) ----------------------
 
     # Type ke hisaab se Savings ya Current account banata hai aur list mein daalta hai
+
+    def get_accounts_summary(self):
+        summary = []
+        for acc in self.__accounts:
+            if isinstance(acc, SavingsAccount):
+                account_type = '💰 Savings'
+            else:
+                account_type = '💳 Current'
+            summary.append({
+                'Account No': acc.get_account_number(),
+                'Holder': acc.get_holder_name(),
+                'Type': account_type
+            })
+        return summary
+
+    def get_dashboard_stats(self):
+        savings=0
+        current=0
+        for acc in self.__accounts:
+            if isinstance(acc,SavingsAccount):
+                savings+=1
+            else:
+                current+=1
+        return{
+            'Total Accounts':len(self.__accounts),
+            'Savings':savings,
+            'Current':current
+        }
+
     def create_account(self, account_type, holder_name, pin, balance=0):
         if type(account_type) != str:
             raise InvalidAccountError("Account type can only be either savings or current")
@@ -50,7 +79,7 @@ class Bank:
         if receiver is None:
             raise AccountNotFoundError('Receiver account not found')
         if from_account_no == to_account_no:
-            raise InvalidTransferError('Sender and receiver account cannot be same')
+            raise InvalidTransferError('Sender and receiver account cannot be same. Use Deposit to add money to your own account.') 
         sender.transfer_out(amount, pin)        # CHANGE: withdraw ki jagah transfer_out ('Transfer Out' label fixed)
         receiver.transfer_in(amount)            # CHANGE: deposit ki jagah transfer_in (receiver ka pin nahi maangta)
         return f'{round(amount, 2):.2f} transferred from account {from_account_no} to account {to_account_no}'
@@ -154,6 +183,8 @@ class Bank:
     def unlock_account(self):
         result = self.__ask_account()
         admin_password = input('Enter Admin Password : ')
+        if admin_password == '':
+            raise WrongAdminPasswordError('Admin password cannot be empty')
         if not Account.is_admin_password(admin_password):
             raise WrongAdminPasswordError('Admin password is wrong')
         print(result.unlock())

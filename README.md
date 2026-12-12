@@ -1,8 +1,10 @@
 # Bank Management System
 
-A terminal-based bank management system written in Python, built to practise **Object-Oriented Programming (OOP)** and clean input validation.
+A bank management system written in Python, built to practise **Object-Oriented Programming (OOP)** and clean input validation.
 
-You can open Savings and Current accounts, deposit, withdraw, transfer money, view transaction history, change your PIN, and earn yearly interest, all from a simple menu.
+You can open Savings and Current accounts, deposit, withdraw, transfer money, view transaction history, change your PIN, and earn yearly interest.
+
+It has two interfaces that use the same classes: a **terminal menu** (`main.py`) and a **Streamlit web app** (`app.py`).
 
 ## Features
 
@@ -13,9 +15,16 @@ You can open Savings and Current accounts, deposit, withdraw, transfer money, vi
 - Change PIN (new PIN must be different from the old one)
 - Add yearly interest to Savings accounts (once per year)
 - **Account lock:** 3 wrong PIN attempts lock the account, even the correct PIN is rejected after that
-- **Admin unlock:** a locked account can only be unlocked with the admin password (option 9)
-- **Data saving:** all accounts are saved to a JSON file when you exit and loaded again on the next start
+- **Admin unlock:** a locked account can only be unlocked with the admin password
+- **Show all accounts:** view every account (number, holder, type) without exposing PINs or balances
+- **Data saving:** all accounts are saved to a JSON file and loaded again on the next start
 - Friendly error messages instead of crashes, for every wrong input
+
+### Web app extras
+
+- **Dashboard:** total, savings and current account counts, a bar chart, account rules and a quick guide
+- Transaction history and account list shown as tables
+- Black and gold theme
 
 ## Account types
 
@@ -40,11 +49,12 @@ You can open Savings and Current accounts, deposit, withdraw, transfer money, vi
 | **Inheritance** | `SavingsAccount` and `CurrentAccount` inherit from `Account` |
 | **Polymorphism** | `withdraw()` calls `self.get_min_balance()`, and each account type answers differently |
 | **Encapsulation** | PIN, balance, holder name and transactions are private (`__name`), accessed only through methods |
+| **Data hiding on output** | `get_accounts_summary()` returns new dictionaries with only immutable values (`int`, `str`), so the private account objects (PIN, balance) never leave `Bank` |
 | **Composition** | `Bank` has accounts, and each `Account` has `Transaction` records |
 | **Class / static methods** | `from_dict()` (classmethod) rebuilds objects from saved data, `is_valid_pin()` and `set_counter()` are static methods |
 | **Custom exceptions** | All errors inherit from `BankException`, so the menu catches them in one place |
 
-The classes never use `input()` or `print()`. They only `return` values or `raise` errors, and only the menu in `bank.py` talks to the user. This keeps the logic reusable (for example, for a web UI later).
+The classes never use `input()` or `print()`. They only `return` values or `raise` errors, and only the menu in `bank.py` (or the Streamlit app) talks to the user. This is why the web UI could be added without rewriting the logic.
 
 ## Project structure
 
@@ -54,20 +64,24 @@ bank_management_system/
 ├── transaction.py   # Transaction class (one record in the history)
 ├── account.py       # Account (abstract), SavingsAccount, CurrentAccount
 ├── bank.py          # Bank class (accounts list, transfer, save/load, terminal menu)
-├── main.py          # entry point (loads data at start, saves on exit)
+├── main.py          # terminal entry point (loads data at start, saves on exit)
+├── app.py           # Streamlit web app
+├── .streamlit/
+│   └── config.toml  # web app theme (black and gold)
+├── bank.png         # web app page icon
 ├── bank_data.json   # saved accounts (created automatically, not uploaded to GitHub)
 └── README.md
 ```
 
 ## How to run
 
+### Terminal version
+
 Requires Python 3.8 or newer. No external libraries are needed.
 
 ```bash
 python main.py
 ```
-
-Data is saved only when you exit with option `0`. On the very first run there is no saved file, so a new empty bank starts.
 
 You will see this menu:
 
@@ -82,12 +96,26 @@ You will see this menu:
 7. Send Money
 8. Add Interest (Savings Only)
 9. Unlock Account
+10. Show All Accounts
 0. Exit
 ```
+
+### Web version
+
+Requires the `streamlit` library. Recent Streamlit versions need Python 3.11 or newer.
+
+```bash
+pip install streamlit
+streamlit run app.py
+```
+
+The app opens in your browser (usually at `http://localhost:8501`) with a sidebar menu for every operation.
 
 ## Saving data and PIN lock
 
 - Each class has `to_dict()` / `from_dict()`, so objects can be written to JSON and rebuilt exactly (same account number, balance and history).
+- In the terminal version, data is saved when you exit with option `0`. In the web app, data is saved automatically after every operation.
+- On the very first run there is no saved file, so a new empty bank starts.
 - After loading, the account number counter continues from the biggest saved number, so numbers are never repeated.
 - Wrong PIN attempts and the locked state are saved too, so restarting the program does not reset the lock.
 - The admin password is stored in `account.py`. This is only for learning, a real bank would never keep it in code. PINs are also saved as plain text in the JSON file, so this project is not meant for real money.
@@ -99,7 +127,6 @@ You will see this menu:
 08/12/2026 12:57 | Deposit         | ₹250.50  | Balance : ₹5250.50
 08/12/2026 12:58 | Transfer Out    | ₹500.00  | Balance : ₹4750.50
 ```
-
 
 ## Author
 

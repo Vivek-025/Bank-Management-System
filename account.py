@@ -62,7 +62,7 @@ class Account(ABC):
         if not name.replace(' ', '').isalpha():     # spaces hata ke sab letters hone chahiye
             raise InvalidNameError('Name can only have letters and spaces')
         if not Account.is_valid_pin(pin):
-            raise InvalidPinError('Pin can only be numeric string and should have 4 digits')
+            raise InvalidPinError('Pin must be exactly 4 digits')
         balance = Account.validate_amount(balance, allow_zero=True)     # opening balance 0 ho sakta hai
         self.__account_number = Account.__counter
         self.__holder_name = name
@@ -75,10 +75,17 @@ class Account(ABC):
         self.__transactions.append(Transaction('Opening Balance', balance, balance))
         Account.__counter += 1
 
+    def is_locked(self):
+        return self.__locked
+
     # Diya hua pin sahi hai ya nahi (True / False)
     def verify_pin(self, pin):
         if self.__locked:
             raise AccountLockedError('Account is locked due to 3 unsuccessful pin attempts.')
+        if pin == '':                                                  # CHANGE: khali PIN pehle pakdo
+            raise InvalidPinError('PIN cannot be empty')  
+        if not self.is_valid_pin(pin):
+            raise InvalidPinError('PIN must be exactly 4 digits')    
         if pin != self.__pin:
             self.__failed_attempts += 1
             if self.__failed_attempts == 3:
@@ -104,10 +111,14 @@ class Account(ABC):
 
     # Pin badalna: pehle purana pin match karo, phir naye pin ka format check karo
     def change_pin(self, old_pin, new_pin):
+        if old_pin == '' or new_pin == '':                                                
+                raise InvalidPinError('PIN cannot be empty')  
+        if not self.is_valid_pin(old_pin):
+                raise InvalidPinError('PIN must be exactly 4 digits')  
         if not self.verify_pin(old_pin):
             raise WrongPinError('Cannot change pin as pin is wrong')
         if not Account.is_valid_pin(new_pin):
-            raise InvalidPinError('Pin can only be numeric string and should have 4 digits')
+            raise InvalidPinError('Pin must be exactly 4 digits')
         if new_pin == old_pin:
             raise InvalidPinError('New pin cannot be same as old pin')
         self.__pin = new_pin
@@ -191,6 +202,20 @@ class Account(ABC):
             result = result + str(i) + '\n'     # har Transaction object ko text banake jodte hain
         return result.rstrip('\n')              # aakhri extra naya line hata dete hain
 
+    def get_history_table(self, pin):
+        if not self.verify_pin(pin):
+            raise WrongPinError('Cannot show history as pin is wrong')
+        table = []
+        for t in self.__transactions:
+            d = t.to_dict()
+            table.append({
+                'Date': d['datetime'],
+                'Type': d['transaction_type'],
+                'Amount (₹)': d['amount'],
+                'Balance After (₹)': d['balance_after']
+            })
+        return table
+
     # print(account) karne par account ki ek line ki jaankari (pin aur balance nahi dikhate)
     def __str__(self):
         return f'Account No : {self.__account_number} | Holder : {self.__holder_name} | Type : {type(self).__name__}'
@@ -234,18 +259,18 @@ class SavingsAccount(Account):
     def __init__(self, holder_name, pin, balance):
         self.__interest_rate = 0.04         # saal ka 4%
         self.__last_interest_year = None    # kis saal byaaj juda tha (None = abhi tak nahi)
-        # Ye check parent ke constructor se PEHLE (taaki galat balance par account number skip na ho)
-        Account.validate_amount(balance, allow_zero=False)   # type, nan/inf, 2 decimal, max limit
-        if balance < 1000:
-            raise InvalidAmountError('Minimum opening balance is 1000')
-        super().__init__(holder_name, pin, balance)     # baaki validation aur setup parent karega
-
-    # Savings ka rule: balance 1000 se neeche nahi jaana chahiye
+        super().__init__(holder_name, pin, balance)   
+        if balance < 1000:                              
+            Account.set_counter(self.get_account_number())   
+            raise InvalidAmountError('Minimum opening balance for Savings account is 1000')   
+        
     def get_min_balance(self):
         return 1000
 
     # Balance ka 4% byaaj nikaal ke account mein jodta hai (history mein 'Interest' ke naam se)
     def add_interest(self, pin):
+        if not self.verify_pin(pin):    # pehle yahin PIN check, apne message ke saath
+            raise WrongPinError('Cannot add interest as pin is wrong')
         balance = self.check_balance(pin)       # galat pin par yahin WrongPinError aa jaata hai
         this_year = datetime.date.today().year
         if self.__last_interest_year == this_year:
