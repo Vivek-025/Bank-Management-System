@@ -6,6 +6,10 @@ You can open Savings and Current accounts, deposit, withdraw, transfer money, vi
 
 It has two interfaces that use the same classes: a **terminal menu** (`main.py`) and a **Streamlit web app** (`app.py`).
 
+🔗 **Live Demo:** https://python-oop-bank-system.streamlit.app
+
+> This is a learning project. Please do not enter real money, real PINs or real personal details in the live demo. The demo may reset its data when the app restarts.
+
 ## Features
 
 - Open a **Savings** or **Current** account with a name, 4-digit PIN and opening balance
@@ -22,7 +26,7 @@ It has two interfaces that use the same classes: a **terminal menu** (`main.py`)
 
 ### Web app extras
 
-- **Dashboard:** total, savings and current account counts, a bar chart, account rules and a quick guide
+- **Dashboard:** greeting, today's date, total / savings / current account counts, a bar chart, account rules and a quick guide
 - Transaction history and account list shown as tables
 - Black and gold theme
 
@@ -52,7 +56,7 @@ It has two interfaces that use the same classes: a **terminal menu** (`main.py`)
 | **Data hiding on output** | `get_accounts_summary()` returns new dictionaries with only immutable values (`int`, `str`), so the private account objects (PIN, balance) never leave `Bank` |
 | **Composition** | `Bank` has accounts, and each `Account` has `Transaction` records |
 | **Class / static methods** | `from_dict()` (classmethod) rebuilds objects from saved data, `is_valid_pin()` and `set_counter()` are static methods |
-| **Custom exceptions** | All errors inherit from `BankException`, so the menu catches them in one place |
+| **Custom exceptions** | All errors inherit from `BankException`, so the menu and the web app catch them in one place |
 
 The classes never use `input()` or `print()`. They only `return` values or `raise` errors, and only the menu in `bank.py` (or the Streamlit app) talks to the user. This is why the web UI could be added without rewriting the logic.
 
@@ -60,16 +64,16 @@ The classes never use `input()` or `print()`. They only `return` values or `rais
 
 ```
 bank_management_system/
-├── exceptions.py    # all custom exception classes
-├── transaction.py   # Transaction class (one record in the history)
-├── account.py       # Account (abstract), SavingsAccount, CurrentAccount
-├── bank.py          # Bank class (accounts list, transfer, save/load, terminal menu)
-├── main.py          # terminal entry point (loads data at start, saves on exit)
-├── app.py           # Streamlit web app
+├── exceptions.py      # all custom exception classes
+├── transaction.py     # Transaction class (one record in the history)
+├── account.py         # Account (abstract), SavingsAccount, CurrentAccount
+├── bank.py            # Bank class (accounts list, transfer, save/load, terminal menu)
+├── main.py            # terminal entry point (loads data at start, saves on exit)
+├── app.py             # Streamlit web app
+├── requirements.txt   # Python libraries needed for the web app
 ├── .streamlit/
-│   └── config.toml  # web app theme (black and gold)
-├── bank.png         # web app page icon
-├── bank_data.json   # saved accounts (created automatically, not uploaded to GitHub)
+│   └── config.toml    # web app theme (black and gold)
+├── bank_data.json     # saved accounts (created automatically, not uploaded to GitHub)
 └── README.md
 ```
 
@@ -100,16 +104,22 @@ You will see this menu:
 0. Exit
 ```
 
-### Web version
+### Web version (locally)
 
 Requires the `streamlit` library. Recent Streamlit versions need Python 3.11 or newer.
 
 ```bash
-pip install streamlit
+pip install -r requirements.txt
 streamlit run app.py
 ```
 
 The app opens in your browser (usually at `http://localhost:8501`) with a sidebar menu for every operation.
+
+## Deployment
+
+The web app is deployed on **Streamlit Community Cloud** directly from this GitHub repository. Every `git push` to the `main` branch updates the live app automatically.
+
+Because the app saves data to a local JSON file, the live demo starts with an empty bank and its data can reset when the app restarts. A real application would use a database instead.
 
 ## Saving data and PIN lock
 
